@@ -51,7 +51,10 @@ def _pick_layout(prs, want):
         elif want == "two_column":
             score = title * 8 + min(body, 2) * 6 - max(0, body - 2) + (8 if "two" in name or "2" in name else 0)
         elif want == "figure":
-            score = title * 8 + pic * 8 + body * 2 + (6 if "picture" in name or "figure" in name else 0)
+            # we insert the picture ourselves; prefer a large-title layout over a
+            # caption-sized "Picture with Caption" placeholder
+            score = title * 10 + (8 if "title only" in name else 0) + pic * 1 + body * 1 \
+                - (5 if "caption" in name else 0)
         else:  # bullets
             score = title * 10 + min(body, 1) * 7 - max(0, body - 1) * 2 + (5 if "content" in name else 0)
         if score > best_score:
@@ -93,9 +96,35 @@ def _set_run(run, text, size, bold, color, font):
             pass
 
 
+def _fit_text_size(text, width_in, height_in, base_size, min_size=16.0):
+    """Shrink a placeholder's font until the wrapped text fits its box."""
+    try:
+        size = float(base_size)
+        w = max(1.0, float(width_in) - 0.12)
+        h = max(0.25, float(height_in) - 0.06)
+        while size > min_size:
+            lines = wrap_text(text, size, w, 1.0)
+            if len(lines) * size * 1.28 / 72.0 <= h:
+                break
+            size -= 1.0
+        return max(size, min_size)
+    except Exception:
+        return base_size
+
+
+def _ph_size_in(ph):
+    try:
+        return float(ph.width) / 914400.0, float(ph.height) / 914400.0
+    except Exception:
+        return 10.0, 1.2
+
+
 def _fill_placeholder(ph, text, size=None, bold=False, color=None, font=None,
-                      align=None, anchor=None):
+                      align=None, anchor=None, fit=False, min_size=16.0):
     from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+    if fit and size:
+        w, h = _ph_size_in(ph)
+        size = _fit_text_size(text, w, h, size, min_size)
     tf = ph.text_frame
     tf.clear()
     tf.word_wrap = True
@@ -235,7 +264,7 @@ def write_template_pptx(template_path, spec, slides_model, out_path, style, W, H
                               bold=True, color=style.get("primary"),
                               font=_font_for(sl.get("title", ""), style),
                               align="ctr" if want in ("title", "section", "closing", "quote") else "l",
-                              anchor="ctr")
+                              anchor="ctr", fit=True, min_size=18.0)
             title_done = True
         # fill or remove remaining placeholders so no "click to add text" is left
         subtitle_text = str(sl.get("subtitle") or "")
@@ -248,7 +277,8 @@ def write_template_pptx(template_path, spec, slides_model, out_path, style, W, H
                 _fill_placeholder(ph, subtitle_text,
                                   size=float(style.get("body_size") or 18) * 1.1,
                                   color=style.get("text"), font=_font_for(subtitle_text, style),
-                                  align="ctr", anchor="ctr" if want == "title" else "t")
+                                  align="ctr", anchor="ctr" if want == "title" else "t",
+                                  fit=True, min_size=14.0)
                 filled_subtitle = True
             elif ptype in BODY_TYPES or ptype in SUB_TYPES or ptype in PIC_TYPES:
                 _remove_shape(ph)
