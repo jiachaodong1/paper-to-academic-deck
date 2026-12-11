@@ -48,7 +48,7 @@ Agent Skill，并用平台的 3 个固定案例比较基础 Agent 与加载 Skil
   1 个模板 PPTX + CSV + case.json。流水线结果为
   `renderer=python-pptx-template+pymupdf-pdf`，8 页全部落在模板版式
   （Title Slide / Title and Content / Two Content / Picture with Caption），
-  校验 22 项全 pass（含 7 条 quote、figure caption、数字回查），
+  校验 26 项 pass、0 fail、1 warn（含 7 条 quote、figure caption、数字回查；warn 为测试 deck 8 页 vs contract 声明 10 页的页数提示），
   `result.json` 合并 6 个 contract 字段（其中 `slides: 10` 触发页数提示）。
 - 对照基线：未加载 Skill 的通用 Agent 没有页级 quote/数字/图表溯源校验，也没有
   模板占位符写入与导出回退链；本 Skill 把这些变成可运行、可复跑的检查。
